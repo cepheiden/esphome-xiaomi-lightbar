@@ -40,6 +40,12 @@ ota:
 
 xiaomi_lightbar:
   remote_id: !secret lightbar_remote_id
+  brightness:
+    name: Brightness
+    mode: slider
+  color_temperature:
+    name: Color temperature
+    mode: slider
   toggle:
     name: Toggle
   brighter:

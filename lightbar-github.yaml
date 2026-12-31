@@ -14,7 +14,7 @@ esp32:
       CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE: "n"
 
 external_components:
-  - source: github://cepheiden/esphome-xiaomi-lightbar@v0.1.0
+  - source: github://cepheiden/esphome-xiaomi-lightbar@v0.2.0
     components: [xiaomi_lightbar]
 
 logger:
@@ -38,6 +38,12 @@ ota:
 
 xiaomi_lightbar:
   remote_id: !secret lightbar_remote_id
+  brightness:
+    name: Brightness
+    mode: slider
+  color_temperature:
+    name: Color temperature
+    mode: slider
   toggle:
     name: Toggle
   brighter:

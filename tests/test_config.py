@@ -61,3 +61,10 @@ class ConfigurationTest(unittest.TestCase):
 
     def test_incompatible_idf(self):
         self.validate(self.yaml.replace("5.5.5", "6.1.1"), "requires ESP-IDF 5.5.5")
+
+    def test_v1_buttons_still_work(self):
+        before, tail = self.yaml.split("  brightness:", 1)
+        self.validate(before + "  toggle:" + tail.split("  toggle:", 1)[1])
+
+    def test_slider_only(self):
+        self.validate(self.yaml.split("  toggle:", 1)[0])

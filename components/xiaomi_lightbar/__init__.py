@@ -5,17 +5,22 @@ import re
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import button, esp32
+from esphome.components import button, esp32, number
 from esphome.const import CONF_ID
 from esphome.core import CORE
 
 DEPENDENCIES = ["esp32", "wifi", "api"]
-AUTO_LOAD = ["button"]
+AUTO_LOAD = ["button", "number"]
 CONFLICTS_WITH = ["esp32_ble", "esp32_ble_tracker", "esp32_ble_beacon", "espnow"]
 
 ns = cg.esphome_ns.namespace("xiaomi_lightbar")
 Lightbar = ns.class_("Lightbar", cg.Component)
 RemoteButton = ns.class_("RemoteButton", button.Button)
+TargetSlider = ns.class_("TargetSlider", number.Number)
+SLIDERS = {
+    "brightness": ("mdi:brightness-6", "%", 0, 100, 1),
+    "color_temperature": ("mdi:thermometer", "K", 2700, 6500, 100),
+}
 REMOTE = "remote_id"
 STEPS = "steps"
 COMMANDS = {
@@ -54,12 +59,18 @@ CONFIG_SCHEMA = cv.All(
             cv.GenerateID(): cv.declare_id(Lightbar),
             cv.Required(REMOTE): remote_id,
             **{
+                cv.Optional(key): number.number_schema(
+                    TargetSlider, icon=icon, unit_of_measurement=unit
+                )
+                for key, (icon, unit, *_) in SLIDERS.items()
+            },
+            **{
                 cv.Optional(key): command_schema(direction, icon)
                 for key, (_, direction, icon) in COMMANDS.items()
             },
         }
     ).extend(cv.COMPONENT_SCHEMA),
-    cv.has_at_least_one_key(*COMMANDS),
+    cv.has_at_least_one_key(*COMMANDS, *SLIDERS),
     esp32.only_on_variant(supported=[esp32.VARIANT_ESP32S3]),
     validate_board,
 )
@@ -76,3 +87,9 @@ async def to_code(config):
             await button.new_button(
                 item, var, ord(action), direction * item.get(STEPS, 1)
             )
+    for index, (key, (_, _, low, high, step)) in enumerate(SLIDERS.items()):
+        if key in config:
+            slider = await number.new_number(
+                config[key], var, index, min_value=low, max_value=high, step=step
+            )
+            cg.add(var.set_slider(index, slider))

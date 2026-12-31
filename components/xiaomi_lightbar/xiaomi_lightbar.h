@@ -2,6 +2,7 @@
 #pragma once
 #include "esphome/core/component.h"
 #include "esphome/components/button/button.h"
+#include "esphome/components/number/number.h"
 
 namespace esphome::xiaomi_lightbar {
 
@@ -12,13 +13,31 @@ class Lightbar : public Component {
     remote_[1] = value >> 8;
     remote_[2] = value;
   }
+  void set_slider(unsigned index, number::Number *slider) { sliders_[index] = slider; }
   void setup() override;
   void request(char action, int steps);
+  void set_target(unsigned index, float value);
 
  protected:
+  void flush_();
   uint8_t remote_[3]{};
   uint8_t sequence_{};
+  number::Number *sliders_[2]{};
+  int8_t levels_[2]{-1, -1};
+  int8_t pending_[2]{-1, -1};
+  char button_{};
+  int steps_{};
   bool busy_{false};
+};
+
+class TargetSlider : public number::Number {
+ public:
+  TargetSlider(Lightbar *parent, unsigned index) : parent_(parent), index_(index) {}
+
+ protected:
+  void control(float value) override { parent_->set_target(index_, value); }
+  Lightbar *parent_;
+  unsigned index_;
 };
 
 class RemoteButton : public button::Button {

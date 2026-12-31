@@ -4,17 +4,9 @@
 #include <math.h>
 #include <string.h>
 
-bool lamp_frame(uint8_t *frame, const uint8_t id[3], uint8_t seq, char action, int steps)
+static void encode(uint8_t *frame, const uint8_t id[3], uint8_t seq, uint8_t op, int steps)
 {
     static const uint8_t header[8] = {0x53,0x39,0x14,0xdd,0x1c,0x49,0x34,0x12};
-    uint8_t op;
-    switch (action) {
-        case 'L': op = steps > 0 ? 4 : 5; break;
-        case 'T': op = steps > 0 ? 2 : 3; break;
-        case 'P': op = 1; break;
-        default: return false;
-    }
-    if (steps < -4 || steps > 4 || (steps == 0) != (action == 'P')) return false;
     memcpy(frame, header, 8);
     memcpy(frame+8, id, 3);
     frame[11] = 0xff;
@@ -29,6 +21,51 @@ bool lamp_frame(uint8_t *frame, const uint8_t id[3], uint8_t seq, char action, i
     }
     frame[15] = crc >> 8;
     frame[16] = (uint8_t)crc;
+}
+
+bool lamp_frame(uint8_t *frame, const uint8_t id[3], uint8_t seq, char action, int steps)
+{
+    uint8_t op;
+    switch (action) {
+        case 'L': op = steps > 0 ? 4 : 5; break;
+        case 'T': op = steps > 0 ? 2 : 3; break;
+        case 'P': op = 1; break;
+        default: return false;
+    }
+    if (steps < -4 || steps > 4 || (steps == 0) != (action == 'P')) return false;
+    encode(frame, id, seq, op, steps);
+    return true;
+}
+
+// The physical dial has 16 positions on each axis. Round to the closest
+// position and report its representable percentage or nominal kelvin value.
+int lamp_level(char axis, int target)
+{
+    if (axis == 'L' && target >= 0 && target <= 100)
+        return (target * 15 + 50) / 100;
+    if (axis == 'T' && target >= 2700 && target <= 6500)
+        return ((target - 2700) * 15 + 1900) / 3800;
+    return -1;
+}
+
+int lamp_display(char axis, int level)
+{
+    if (level < 0 || level > 15) return -1;
+    if (axis == 'L') return (level * 100 + 7) / 15;
+    if (axis == 'T') return 2700 + ((level * 38 + 7) / 15) * 100;
+    return -1;
+}
+
+// Absolute dial protocol documented by lamperez/xiaomi-lightbar-nrf24.
+// The out-of-range -16 primes the low end. A second command (even zero)
+// applies the level. Both use the positive opcode, each with a new counter.
+bool lamp_add_target(lamp_batch_t *batch, const uint8_t id[3], uint8_t last_seq, char axis, int level)
+{
+    if (batch->count > LAMP_MAX_FRAMES - 2 || lamp_display(axis, level) < 0) return false;
+    const uint8_t op = axis == 'L' ? 4 : 2;
+    const uint8_t seq = last_seq + batch->count + 1;
+    encode(batch->frames[batch->count++], id, seq, op, -16);
+    encode(batch->frames[batch->count++], id, seq + 1, op, level);
     return true;
 }
 

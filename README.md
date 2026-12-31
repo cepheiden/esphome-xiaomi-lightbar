@@ -2,19 +2,38 @@
 
 Ein ESP32-S3 steuert die Xiaomi Mi Computer Monitor Light Bar mit dem runden 2,4-GHz-Drehregler direkt aus Home Assistant. Die vorhandene Fernbedienung bleibt gekoppelt. Ein zusätzliches Funkmodul ist nicht erforderlich.
 
-**Experimentelle Version 0.1.0** · [Konfiguration für ESPHome](lightbar-github.yaml) · [Vorlage für die Zugangsdaten](secrets.example.yaml) · [English guide](README.en.md)
+**Experimentelle Version 0.2.0** · [Konfiguration für ESPHome](lightbar-github.yaml) · [Vorlage für die Zugangsdaten](secrets.example.yaml) · [English guide](README.en.md)
 
 ## Bedienung
 
-| Home-Assistant-Taste | Wirkung | Im Test |
+Ziehe einen der beiden Schieberegler auf den gewünschten Wert. Die Lampe hat je 16 Stufen. Nach der Wiederverbindung zeigt Home Assistant den gerundeten Zielwert an.
+
+| Bedienelement | Funktion | Teststand |
 | --- | --- | --- |
+| Brightness | 0–100 %, mit 0 % als kleinster Leuchtstufe | An der Lampe bestätigt |
+| Color temperature | 2700–6500 K, von warm bis kühl | An der Lampe bestätigt |
 | Brighter / Dimmer | Helligkeit relativ ändern | An der Lampe bestätigt |
 | Cooler / Warmer | Farbtemperatur relativ ändern | Paketformat geprüft |
 | Toggle | Ein/Aus umschalten | Paketformat geprüft |
 
-Der Drehregler sendet nur in eine Richtung. Ein Taster vermeidet daher falsche Anzeigen für den Zustand der Leiste. Die Schrittweite lässt sich pro Richtung mit `steps` von 1 bis 4 festlegen. Ohne Angabe ist es ein Schritt.
+**Eine WLAN-Pause pro Einstellung.** Der ESP32 wartet nach einer Regleränderung 700 ms auf weitere Werte. Pro Regler zählt nur der letzte Wert. Wenn beide Zielwerte schnell aufeinander folgen, sendet der S3 sie zusammen und startet nur einmal neu. Im Test mit drei Wertepaaren war die verschlüsselte API nach 2,9–4,0 Sekunden wieder verfügbar. Home Assistant kann länger brauchen. Vor weiteren Befehlen die Wiederverbindung abwarten.
 
-**Nach jedem Tastendruck ist der S3 kurz offline.** WLAN und Lampensignal teilen sich den Funkteil. Der S3 beendet die API-Verbindung, sendet einen Befehl und startet neu. Im Test war die verschlüsselte API nach 3,1 bzw. 8,3 Sekunden wieder erreichbar. Home Assistant kann länger brauchen. Vor dem nächsten Befehl auf die Verfügbarkeit warten. Der Sender speichert keine ausstehenden Befehle und wiederholt beim Einschalten keinen Tastendruck.
+**Die Anzeige ist eine Schätzung.** Die Lampe sendet keinen Zustand zurück. Nach Änderungen am Originalregler kann der angezeigte Wert abweichen. Eine neue Schiebereglereinstellung fährt die gewählte Stufe unabhängig vom bisherigen Wert an. Die Werte in Kelvin sind Näherungen. Nach einer Stromunterbrechung sind die Zielwerte bis zur nächsten Einstellung unbekannt. Die Firmware speichert keine ausstehenden Befehle über den Neustart hinweg.
+
+### Von 0.1.0 aktualisieren
+
+Bei der GitHub-Variante die Quelle auf `github://cepheiden/esphome-xiaomi-lightbar@v0.2.0` ändern. Im bestehenden Abschnitt `xiaomi_lightbar` neben `remote_id` und den bisherigen Tasten die folgenden Einträge ergänzen. Anschließend neu kompilieren und installieren. Die vorhandenen Tastennamen, Schlüssel und die Partitionstabelle beibehalten.
+
+```yaml
+  brightness:
+    name: Helligkeit
+    mode: slider
+  color_temperature:
+    name: Farbtemperatur
+    mode: slider
+```
+
+Beide Regler sind optional. Für relative Tasten legt `steps` die Schrittweite von 1 bis 4 fest. Ohne Angabe ist es ein Schritt.
 
 ## Was du brauchst
 
@@ -62,12 +81,12 @@ Zum Funktionstest die Leiste einschalten, Helligkeit auf Mitte stellen und den S
 
 ## Technik und Grenzen
 
-Der S3 erzeugt ein 2-Mbit/s-GFSK-Signal mit derselben Kennung, einem neuen 8-Bit-Zähler und einer CRC16. Ein Befehl wird auf 2406, 2415, 2443 und 2468 MHz zehnmal pro Kanal wiederholt. Die Frequenzkorrektur beruht auf einer Vergleichsmessung mit einem einzelnen Regler. Die tatsächliche Strahlungsleistung, die Nebenaussendungen und die maximale Reichweite wurden nicht gemessen. Die WLAN-Einstellung `output_power` ist keine Kalibrierung der Lampenaussendung. Nur mit eigenen Geräten und unter Beachtung der lokalen Funkvorschriften verwenden.
+Der S3 erzeugt ein 2-Mbit/s-GFSK-Signal mit derselben Kennung, einem neuen 8-Bit-Zähler und einer CRC16. Für jeden absoluten Zielwert erzeugt der S3 zwei Befehle mit getrennten Zählern. Der erste setzt intern das untere Ende der Skala, der zweite die gewünschte Stufe von 0 bis 15. Jeder Befehl wird auf 2406, 2415, 2443 und 2468 MHz zehnmal pro Kanal wiederholt. Die Frequenzkorrektur beruht auf einer Vergleichsmessung mit einem einzelnen Regler. Die tatsächliche Strahlungsleistung, die Nebenaussendungen und die maximale Reichweite wurden nicht gemessen. Die WLAN-Einstellung `output_power` ist keine Kalibrierung der Lampenaussendung. Nur mit eigenen Geräten und unter Beachtung der lokalen Funkvorschriften verwenden.
 
-Die Beispielkonfiguration verwendet vollständige Funkkalibrierung beim Booten und 12 dB WLAN-Ausgangseinstellung. Im Test half diese Konfiguration bei abgebrochenen WLAN-Anmeldungen. Das Gerät startet bei jedem Befehl neu. Bei Automationen immer die erneute Verfügbarkeit abwarten und einen Umschaltbefehl nie blind wiederholen.
+Die Beispielkonfiguration verwendet vollständige Funkkalibrierung beim Booten und 12 dB WLAN-Ausgangseinstellung. Im Test half diese Konfiguration bei abgebrochenen WLAN-Anmeldungen. Das Gerät startet nach jeder Sendegruppe neu. Bei Automationen immer die erneute Verfügbarkeit abwarten und einen Umschaltbefehl nie blind wiederholen.
 
 ## Tests und Lizenz
 
-`python -m unittest -v` prüft den Paketaufbau, die Signalerzeugung mit simuliertem Empfang, ungültige Pakete und die ESPHome-Konfiguration. Benötigt werden die oben genannten Python-Pakete und ein C-Compiler. Ohne installiertes ESPHome werden die Konfigurationstests übersprungen.
+`python -m unittest -v` prüft beide Skalen, den Zählerüberlauf, den Paketaufbau, die Signalerzeugung mit simuliertem Empfang, ungültige Pakete und die ESPHome-Konfiguration. Benötigt werden die oben genannten Python-Pakete und ein C-Compiler. Ohne installiertes ESPHome werden die Konfigurationstests übersprungen.
 
 [GPL-3.0-or-later](LICENSE). Der S3-Treiber basiert auf [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx). Grundlage des Paketformats ist die [Dokumentation von lamperez](https://github.com/lamperez/xiaomi-lightbar-nrf24). Weitere Angaben stehen in den [Quellenhinweisen](THIRD_PARTY_NOTICES.md). Unabhängiges Community-Projekt.
