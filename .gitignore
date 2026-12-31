@@ -1,0 +1,15 @@
+.esphome/
+.venv/
+.local/
+__pycache__/
+*.pyc
+.DS_Store
+secrets*.yaml
+!secrets.example.yaml
+*.bin
+*.elf
+*.log
+*.csv
+*.npz
+*.npy
+*.local.yaml

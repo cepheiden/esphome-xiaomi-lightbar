@@ -1,0 +1,52 @@
+esphome:
+  name: xiaomi-lightbar
+  friendly_name: Xiaomi Monitor Light Bar
+  min_version: 2026.12.0
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    version: 5.5.5
+    sdkconfig_options:
+      CONFIG_ESP_PHY_RF_CAL_FULL: "y"
+      CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE: "n"
+
+external_components:
+  - source: github://cepheiden/esphome-xiaomi-lightbar@v0.1.0
+    components: [xiaomi_lightbar]
+
+logger:
+  hardware_uart: UART0
+  level: INFO
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  output_power: 12dB
+  power_save_mode: none
+
+api:
+  encryption:
+    key: !secret lightbar_api_key
+
+ota:
+  - platform: esphome
+    password: !secret lightbar_ota_password
+
+xiaomi_lightbar:
+  remote_id: !secret lightbar_remote_id
+  toggle:
+    name: Toggle
+  brighter:
+    name: Brighter
+    steps: 2
+  dimmer:
+    name: Dimmer
+    steps: 2
+  cooler:
+    name: Cooler
+  warmer:
+    name: Warmer
