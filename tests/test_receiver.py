@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Lokale Funktionstests, kein Funkgerät erforderlich."""
+"""Test the decoder with simulated samples. No radio required."""
 
 import unittest
 
@@ -7,7 +7,7 @@ import numpy as np
 
 from tools.receiver import WINDOWS, decode
 
-# Öffentliches Beispiel aus lamperez/xiaomi-lightbar-nrf24, Abschnitt CRC checksum.
+# Public example from the CRC checksum section of lamperez/xiaomi-lightbar-nrf24.
 EXAMPLE = bytes.fromhex("533914DD1C49341201B960FF7901003870")
 
 

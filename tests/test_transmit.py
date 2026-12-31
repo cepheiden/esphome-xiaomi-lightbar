@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Offline-Test der C-Signalaufbereitung gegen den Empfänger. Kein Funk."""
+"""Check the C waveform generator against the decoder without transmitting."""
 
 import ctypes as ct
 import subprocess

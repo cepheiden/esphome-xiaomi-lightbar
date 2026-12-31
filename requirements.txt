@@ -1,0 +1,4 @@
+# Local installation and hardware checks (Python 3.13).
+-r tools/requirements.txt
+esphome==2026.12.3
+esptool==5.7.0

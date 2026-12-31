@@ -4,7 +4,10 @@
 import argparse
 import time
 
-from receiver import capture, command, decode, receiver, sync
+if __package__:
+    from .receiver import capture, command, decode, receiver, sync
+else:  # Keep the standalone command used by earlier releases.
+    from receiver import capture, command, decode, receiver, sync
 
 
 def learn(port, seconds):

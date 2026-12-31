@@ -12,7 +12,7 @@ import serial
 WINDOWS = {2410: (2406, 2415), 2440: (2443,), 2465: (2468,)}
 SYNC = bytes.fromhex("53 39 14 dd 1c 49 34 12")
 SYNC_SIGNS = np.unpackbits(np.frombuffer(SYNC, np.uint8)).astype(np.float32) * 2 - 1
-SPS = 8  # acht Messwerte pro Bit bei 2 Mbit/s
+SPS = 8  # 8 samples per bit at 2 Mbit/s
 BITS = 17 * 8
 TAPS = np.arange(-16, 17)
 LOWPASS = (np.sinc(2 * 1.22 / 16 * TAPS) * np.hamming(len(TAPS))).astype(np.float32)
@@ -84,7 +84,7 @@ def capture(port, n):
     if len(raw) != 2 * n or binascii.crc32(raw) != int(header[2], 16):
         raise ValueError("Bad USB capture or CRC32")
     iq = np.frombuffer(raw, np.int8).astype(np.float32)
-    return iq[::2] - 1j * iq[1::2]  # ESP-SDR liefert I, -Q
+    return iq[::2] - 1j * iq[1::2]  # ESP-SDR returns I, -Q
 
 
 @functools.lru_cache(maxsize=12)
@@ -93,10 +93,10 @@ def oscillator(n, delta_mhz):
 
 
 def decode(iq, delta_mhz):
-    """GFSK diskriminieren, beide Polaritäten prüfen, nur gültige Prüfsummen zählen."""
+    """Demodulate GFSK in both polarities and return only frames with a valid CRC."""
     baseband = (iq - iq.mean()) * oscillator(len(iq), delta_mhz)
     y = np.convolve(baseband, LOWPASS, mode="same")
-    # Phasenänderung im mittleren Teil jedes Symbols, alle 8 Startphasen.
+    # Measure phase changes near the middle of each symbol for all 8 alignments.
     d = np.angle(y[5:] * y[:-5].conj())
     d = d[: len(d) // SPS * SPS].reshape(-1, SPS)
     found = set()

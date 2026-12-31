@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Validate the public YAML in isolation, using temporary dummy credentials."""
 
-import base64
+import os
 import secrets
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from tools.configure import configure
 
 
 @unittest.skipUnless(shutil.which("esphome"), "Install ESPHome for configuration tests")
@@ -19,14 +22,15 @@ class ConfigurationTest(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         shutil.copytree(repo / "components", self.root / "components")
         self.yaml = (repo / "lightbar.yaml").read_text()
-        api_key = base64.b64encode(secrets.token_bytes(32)).decode()
-        (self.root / "secrets.yaml").write_text(
-            'wifi_ssid: "test-compile-only"\n'
-            f'wifi_password: "{secrets.token_hex(12)}"\n'
-            f'lightbar_api_key: "{api_key}"\n'
-            f'lightbar_ota_password: "{secrets.token_hex(16)}"\n'
-            'lightbar_remote_id: "000012"\n'
-        )
+        with patch.dict(
+            os.environ,
+            {
+                "LIGHTBAR_WIFI_SSID": "test-compile-only",
+                "LIGHTBAR_WIFI_PASSWORD": secrets.token_hex(12),
+                "LIGHTBAR_REMOTE_ID": "000012",
+            },
+        ):
+            configure(self.root / "secrets.yaml")
 
     def validate(self, config, error=None):
         (self.root / "test.yaml").write_text(config)

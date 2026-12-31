@@ -1,4 +1,4 @@
-[中文说明](https://github.com/whstudio123/esp32-iq-tx/blob/cf88cb6ab367c9db44d5af81d85923cfc883751e/THIRD_PARTY_NOTICES.zh-CN.md) · **English**
+[Upstream notices in Chinese](https://github.com/whstudio123/esp32-iq-tx/blob/cf88cb6ab367c9db44d5af81d85923cfc883751e/THIRD_PARTY_NOTICES.zh-CN.md) · **English**
 
 # Attribution and licensing
 
