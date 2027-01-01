@@ -55,3 +55,17 @@ The packet encoder and decoder implement the protocol documented by
 [lamperez](https://github.com/lamperez/xiaomi-lightbar-nrf24). The checksum
 test uses the public example from that documentation. The optional dial
 reader implements the [ESP-SDR v6 serial protocol](https://github.com/ESPARGOS/esp-sdr/blob/1e8715f04a7776cadf5767db8613c9cd23200b75/docs/protocol.md).
+
+## BLE advertising and native light
+
+[mb26-dev/esphome-xiaomi-lightbar-ble at 018f531](https://github.com/mb26-dev/esphome-xiaomi-lightbar-ble/tree/018f531eb8e02c62b9cc99ef2806d63acf254514)
+by mb26-dev, GPL-3.0-or-later, supplied the BLE 5 transport, whitening,
+native light output and protocol tests. The upstream project credits
+WazaBee research for the cross-protocol transmission idea and
+[lamperez](https://github.com/lamperez/xiaomi-lightbar-nrf24) for the lamp protocol.
+
+Files imported on 2027-01-01 are in `components/xiaomi_lightbar_ble/` and
+`tests/test_ble.py` (upstream `tests/test_proto.py`). Local changes include
+Wi-Fi and duration validation, bounded advertising, a lower requested
+transmit power, completion logging, controls compatible with older
+configurations, and synchronization with the native light. See [LICENSE](LICENSE).

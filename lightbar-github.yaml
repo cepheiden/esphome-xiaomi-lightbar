@@ -14,7 +14,7 @@ esp32:
       CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE: "n"
 
 external_components:
-  - source: github://cepheiden/esphome-xiaomi-lightbar@v0.2.0
+  - source: github://cepheiden/esphome-xiaomi-lightbar@v0.3.0
     components: [xiaomi_lightbar]
 
 logger:

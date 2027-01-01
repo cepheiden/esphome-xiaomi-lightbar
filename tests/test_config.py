@@ -22,6 +22,7 @@ class ConfigurationTest(unittest.TestCase):
         repo = Path(__file__).resolve().parents[1]
         shutil.copytree(repo / "components", self.root / "components")
         self.yaml = (repo / "lightbar.yaml").read_text()
+        self.ble = (repo / "lightbar-ble.yaml").read_text()
         with patch.dict(
             os.environ,
             {
@@ -51,6 +52,43 @@ class ConfigurationTest(unittest.TestCase):
 
     def test_complete_config(self):
         self.validate(self.yaml)
+
+    def test_ble_config(self):
+        self.validate(self.ble)
+        self.validate(self.ble.split("    brightness:", 1)[0])
+
+    def test_ble_needs_light_platform(self):
+        self.validate(self.ble.split("\nlight:", 1)[0], "exactly one")
+
+    def test_ble_coexistence(self):
+        self.validate(self.ble.replace("mode: light", "mode: none"), "power_save_mode")
+        self.validate(self.ble + "\nesp32_ble:\n", "esp32_ble")
+        self.validate(self.ble.replace("esp32-s3-devkitc-1", "esp32dev"), "ESP32S3")
+
+    def test_ble_input_bounds(self):
+        self.validate(self.ble.replace("steps: 2", "steps: 5"), "at most 4")
+        self.validate(
+            self.ble.replace("!secret lightbar_remote_id", '"00000g"'), "six hex digits"
+        )
+        for duration in ["39ms", "1001ms"]:
+            self.validate(
+                self.ble.replace(
+                    "  remote_id:", f"  send_time: {duration}\n  remote_id:"
+                ),
+                "send_time",
+            )
+
+    def test_github_examples_match_local(self):
+        repo = Path(__file__).resolve().parents[1]
+        for stem, local in [("lightbar", self.yaml), ("lightbar-ble", self.ble)]:
+            github = (repo / f"{stem}-github.yaml").read_text()
+            self.assertEqual(
+                github,
+                local.replace(
+                    "source:\n      type: local\n      path: components",
+                    "source: github://cepheiden/esphome-xiaomi-lightbar@v0.3.0",
+                ),
+            )
 
     def test_bad_id(self):
         self.validate(

@@ -12,6 +12,8 @@ from aioesphomeapi import (
     APIClient,
     APIConnectionError,
     ButtonInfo,
+    ColorMode,
+    LightInfo,
     NumberInfo,
     NumberMode,
 )
@@ -30,7 +32,7 @@ def read_mac(identity):
     return addresses.pop()
 
 
-def validate_controls(entities):
+def validate_controls(entities, *, ble=False):
     buttons = [e for e in entities if isinstance(e, ButtonInfo)]
     numbers = [e for e in entities if isinstance(e, NumberInfo)]
     ranges = {
@@ -39,16 +41,22 @@ def validate_controls(entities):
         if e.mode == NumberMode.SLIDER
     }
     if (
-        len(buttons) != 5
+        len(buttons) != (7 if ble else 5)
         or len(numbers) != 2
         or ranges != {(0, 100, 1, "%"), (2700, 6500, 100, "K")}
     ):
-        raise VerificationError(
-            "Expected the two sliders and five buttons from lightbar.yaml."
-        )
+        raise VerificationError(f"Expected both sliders and {7 if ble else 5} buttons.")
+    lights = [e for e in entities if isinstance(e, LightInfo)]
+    if ble and (
+        len(lights) != 1
+        or ColorMode.COLOR_TEMPERATURE not in lights[0].supported_color_modes
+        or abs(lights[0].min_mireds - 1e6 / 6500) > 1
+        or abs(lights[0].max_mireds - 1e6 / 2700) > 1
+    ):
+        raise VerificationError("Expected one tunable white light at 2700–6500 K.")
 
 
-async def check(host, name, mac, key):
+async def check(host, name, mac, key, *, ble=False):
     client = APIClient(host, 6053, noise_psk=key, expected_name=name)
     try:
         async with asyncio.timeout(15):
@@ -59,7 +67,7 @@ async def check(host, name, mac, key):
                     "ESPHome device and USB board identities differ."
                 )
             entities, _ = await client.list_entities_services()
-            validate_controls(entities)
+            validate_controls(entities, ble=ble)
     finally:
         await client.disconnect()
 
@@ -70,6 +78,7 @@ if __name__ == "__main__":
         "--identity", type=Path, required=True, help="Local output of esptool read-mac"
     )
     parser.add_argument("--name", default="xiaomi-lightbar")
+    parser.add_argument("--ble", action="store_true", help="Check lightbar-ble.yaml")
     parser.add_argument("--host", help="Host or IP address, defaults to NAME.local")
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
@@ -78,7 +87,15 @@ if __name__ == "__main__":
         key = yaml.safe_load(Path("secrets.yaml").read_text(encoding="utf-8"))[
             "lightbar_api_key"
         ]
-        asyncio.run(check(args.host or args.name + ".local", args.name, expected, key))
+        asyncio.run(
+            check(
+                args.host or args.name + ".local",
+                args.name,
+                expected,
+                key,
+                ble=args.ble,
+            )
+        )
     except VerificationError as err:
         raise SystemExit(str(err)) from None
     except (
@@ -93,6 +110,7 @@ if __name__ == "__main__":
         raise SystemExit(
             f"Verification failed ({type(err).__name__}). Check the identity file, network, API key and controls."
         ) from None
+    controls = "a native light and seven buttons" if args.ble else "five buttons"
     print(
-        "Encrypted API verified. USB identity matches. Found five buttons and both sliders."
+        f"Encrypted API verified. USB identity matches. Found {controls} and both sliders."
     )

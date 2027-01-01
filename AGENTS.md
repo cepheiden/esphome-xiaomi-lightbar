@@ -2,17 +2,19 @@
 
 Use this guide when the owner asks for an installation. For code, documentation or build-only requests, leave attached devices alone. Work from the root of a fresh checkout of [this repository](https://github.com/cepheiden/esphome-xiaomi-lightbar) on the default branch. The version tags contain the firmware as originally released and may lack these setup tools.
 
-**Goal** — One dedicated ESP32-S3, an encrypted ESPHome connection to the same board, two sliders and five buttons in Home Assistant, and a visible change confirmed by the owner. The [README](README.md) explains the hardware and limitations.
+**Goal** — One dedicated ESP32-S3, an encrypted ESPHome connection to the same board, a native light, two sliders and seven buttons in Home Assistant for the BLE example, and a visible change confirmed by the owner. The [README](README.md) explains the hardware and limitations.
 
 ## 1. Choose the shortest path
 
 - Confirm the lamp is the original MJGJD01YL and its paired rotary dial works. Ask only for missing details. Use the owner's language.
-- **Already running this component?** Preserve the existing configuration, credentials, device identity and layout. Follow the upgrade section in the README. Skip receiver installation, key generation and factory flashing. If the owner only wants to add an existing device to Home Assistant, go straight to step 7.
+- **Already running this component?** Preserve the existing configuration, credentials, device identity and layout. Follow the upgrade section in the README. Skip receiver installation, key generation and factory flashing. Reuse the authorized update method, including any custom app-only process. Compare the candidate size against the current app partition before uploading. Keep the existing backend unless the owner wants the BLE upgrade. Copy custom names and step sizes from the old hub into the BLE light entry when switching. Never mix both radio components in one build. If the owner only wants to add an existing device to Home Assistant, go straight to step 7.
 - **Known six-digit dial ID?** Skip the temporary receiver in step 4. A complete existing `secrets.yaml` can also skip step 5.
 - **Unknown ID?** The same S3 can learn it. Explain that this requires two installations and a short period of turning the dial. Never guess an ID or use the sample packet from the tests.
 - **No local USB access?** Prepare and validate the build with dummy values in a separate temporary checkout if necessary. Hand the hardware steps to a local runner. State exactly what remains unverified.
 
 Keep credentials, IDs, logs, backups and firmware images local. Use the host's protected secret input or let the owner enter values in a private local terminal. Keep secrets out of chat, command arguments, screenshots, commits and build reports. Generated C++ and firmware contain credentials. Do not publish a configured build.
+
+**New installation.** Use [lightbar-ble.yaml](lightbar-ble.yaml) by default. Keep Wi-Fi power saving set to `light`. Do not add a Bluetooth proxy, BLE tracker, ESP-NOW or the four-channel sender to the same config. The optional [lightbar.yaml](lightbar.yaml) four-channel firmware uses an exclusive radio session and reboots after each batch. To install that version, substitute `lightbar.yaml` in the commands below, omit `--ble` from the API check and expect two sliders plus five buttons.
 
 ## 2. Prepare a clean environment
 
@@ -31,7 +33,7 @@ python -m esptool version
 python -m serial.tools.list_ports -v
 ```
 
-Skip the clone when already in the checkout. Expect ESPHome 2026.12.3 and esptool 5.7.0. Use [lightbar.yaml](lightbar.yaml) for local builds. Leave ESP-IDF pinned to 5.5.5 even if ESPHome recommends a different version. The first compile downloads a toolchain and can take several minutes.
+Skip the clone when already in the checkout. Expect ESPHome 2026.12.3 and esptool 5.7.0. Use [lightbar-ble.yaml](lightbar-ble.yaml) for local BLE builds. Both examples pin the tested ESP-IDF 5.5.5. Keep this version for the four-channel driver. The first compile downloads a toolchain and can take several minutes.
 
 ## 3. Identify and back up the board
 
@@ -102,8 +104,8 @@ Both paths create a private `secrets.yaml` with the five entries in [secrets.exa
 If another node on this network already uses `xiaomi-lightbar`, choose a unique ESPHome name in a private copy such as `desk.local.yaml` in the checkout root. Use that file throughout and pass `--name` to the checker. For a standard first installation, run the following from the repository root.
 
 ```sh
-esphome config lightbar.yaml > .local/board/validation.log 2>&1
-esphome compile lightbar.yaml > .local/board/build.log 2>&1
+esphome config lightbar-ble.yaml > .local/board/validation.log 2>&1
+esphome compile lightbar-ble.yaml > .local/board/build.log 2>&1
 ```
 
 Check each exit code. Diagnose failures privately. Never use `--show-secrets`. Require a successful **new** build with the intended configuration. A failed build can leave an older image in the build directory.
@@ -112,22 +114,22 @@ Confirm the USB identity again. Use the exact serial port in the [ESPHome CLI](h
 
 ```sh
 python -m esptool --chip esp32s3 --port "$PORT" read-mac
-esphome upload lightbar.yaml --device "$PORT"
+esphome upload lightbar-ble.yaml --device "$PORT"
 ```
 
 Require a successful upload and flash verification, then allow up to a minute for the device to join Wi-Fi. Run the following read-only check.
 
 ```sh
-python -m tools.check_device --identity .local/board/identity.txt
+python -m tools.check_device --ble --identity .local/board/identity.txt
 ```
 
-The checker connects to the encrypted API on `xiaomi-lightbar.local:6053`, checks the USB MAC and looks for five buttons plus the two slider ranges. It never sends a lamp command. If mDNS fails, supply `--host` with the IP from the router's DHCP lease. For an intentionally customized set of controls, check the configured entities directly in Home Assistant.
+The checker connects to the encrypted API on `xiaomi-lightbar.local:6053`, checks the USB MAC and looks for a 2700–6500 K light, seven buttons and both slider ranges with `--ble`. It never sends a lamp command. If mDNS fails, supply `--host` with the IP from the router's DHCP lease. For an intentionally customized set of controls, check the configured entities directly in Home Assistant.
 
 ## 7. Connect Home Assistant and test the lamp
 
 1. Use authorized local Home Assistant access or guide the owner through **Settings → Devices & services → Add integration → ESPHome**. Prefer the discovered device. For manual setup, use the device hostname or IP and port `6053`. Enter `lightbar_api_key` from the private file in the encrypted API key field. Skip this step if the same device is already registered.
-2. Check both sliders and the five buttons. Ask the owner to turn on the lamp, set medium brightness and place the board about 10–30 cm away. Confirm they are ready to observe the test.
-3. Try **Dimmer**, wait for the API and Home Assistant to reconnect, then try **Brighter**. To test both sliders, try **20% / 3000 K**, then **80% / 6000 K**, then **53% / 4200 K**. Wait for availability between changes. Values sent within 700 ms of each other share one reboot.
+2. Check the expected controls. For BLE, verify the light entity, both sliders, the five original buttons, Sync Power and Resend Levels. The light initially assumes power is on. Use Sync Power to correct the displayed state without transmitting a toggle. Ask the owner to turn on the lamp, set medium brightness and place the board about 10–30 cm away. Confirm they are ready to observe the test.
+3. For BLE, send **20% / 3000 K** via the native light, **80% / 6000 K** via the separate sliders, then **53% / 4200 K** via the light. Leave several seconds between observations. Check that the same encrypted API session stays connected. Check Home Assistant separately if authorized. BLE groups rapid changes after 120 ms and allows about 480 ms for both frames on one axis at the default setting. For the four-channel firmware, try Dimmer and Brighter, waiting for availability after each. Slider values sent within 700 ms of each other share one reboot.
 4. Ask what changed visibly. A successful upload, a reported target or a successful radio log cannot establish lamp reception. Never retry Toggle automatically. Leave the light at the owner's preferred setting.
 
 Report the build revision, backup and configuration locations, upload result, API check, Home Assistant setup and owner-confirmed observations. Separate passed checks from anything still untested. Keep the owner’s private files available for future updates and recovery.
@@ -141,6 +143,8 @@ Report the build revision, backup and configuration locations, upload result, AP
 | Receiver times out | Confirm the S3 burst firmware with RX16, check the serial port, move the dial closer and rotate it repeatedly. If several dials are detected, isolate the owner's dial before retrying. |
 | Build fails | Verify Python, ESPHome and ESP-IDF versions. Use a short path without spaces and a shell without another active IDF environment. Check disk space and network access. |
 | API unavailable | Check 2.4 GHz credentials, the actual DHCP address, matching key and TCP 6053 reachability. Verify the USB identity before any further flash operation. |
+| Wrong power shown in Home Assistant | The original dial sends no state back. For BLE, use Sync Power once to flip only the estimate. Resend Levels reapplies both displayed settings when the light appears on. |
+| BLE setup or radio errors | Check the S3 variant, ESP-IDF, Wi-Fi power saving and conflicting Bluetooth components. Start with 240 ms per frame. Consider the four-channel example if reception remains unreliable. |
 | Controls appear but lamp ignores them | Confirm the physical dial works, check the model, distance and learned ID, and wait between commands. Relearning requires the receiver again. Preserve the current setup first. |
 
 **Rollback** replaces everything on the selected board with the original backup. Use it only when requested or already authorized. Confirm the same board, original flash capacity and unchanged security settings. Validate the saved digest before writing and stop on any error.

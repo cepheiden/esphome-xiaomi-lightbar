@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import yaml
-from aioesphomeapi import ButtonInfo, NumberInfo, NumberMode
+from aioesphomeapi import ButtonInfo, ColorMode, LightInfo, NumberInfo, NumberMode
 
 from tools import check_device, configure, fetch_receiver
 
@@ -123,9 +123,25 @@ class DeviceTest(unittest.IsolatedAsyncioTestCase):
                 await check_device.check("host", "name", "other", "key")
             api.list_entities_services.assert_not_called()
             await check_device.check("host", "name", "board", "key")
+            with self.assertRaisesRegex(ValueError, "buttons"):
+                check_device.validate_controls(entities, ble=True)
+            extra = [ButtonInfo(), ButtonInfo()]
+            with self.assertRaisesRegex(ValueError, "tunable"):
+                check_device.validate_controls(entities + extra, ble=True)
+            bar = LightInfo(
+                supported_color_modes=[ColorMode.COLOR_TEMPERATURE],
+                min_mireds=1e6 / 6500,
+                max_mireds=1e6 / 2700,
+            )
+            check_device.validate_controls(entities + extra + [bar], ble=True)
+            with self.assertRaisesRegex(ValueError, "tunable"):
+                check_device.validate_controls(
+                    entities + extra + [LightInfo()], ble=True
+                )
             entities.pop()
             with self.assertRaisesRegex(ValueError, "sliders"):
                 await check_device.check("host", "name", "board", "key")
         api.number_command.assert_not_called()
         api.button_command.assert_not_called()
+        api.light_command.assert_not_called()
         self.assertEqual(api.disconnect.await_count, 3)
