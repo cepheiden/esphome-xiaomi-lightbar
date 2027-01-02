@@ -69,6 +69,25 @@ class SetupTest(unittest.TestCase):
             configure.configure(self.path, "port")
         self.assertFalse(self.path.exists())
 
+    def test_thread_settings(self):
+        dataset = "000300000f"
+        os.environ["LIGHTBAR_THREAD_TLV"] = dataset
+        configure.configure(self.path, thread=True)
+        data = yaml.safe_load(self.path.read_text())
+        self.assertEqual(set(data), {"thread_tlv", "lightbar_remote_id", "lightbar_api_key"})
+        self.assertEqual(data["thread_tlv"], dataset)
+        self.assertEqual(len(base64.b64decode(data["lightbar_api_key"], validate=True)), 32)
+        with self.assertRaises(FileExistsError):
+            configure.configure(self.path)
+
+    def test_bad_thread_hex_leaves_no_file(self):
+        for value in ("abc", "not-hex", "ff" * 255):
+            os.environ["LIGHTBAR_THREAD_TLV"] = value
+            with self.assertRaises(ValueError) as error:
+                configure.configure(self.path, thread=True)
+            self.assertNotIn(value, str(error.exception))
+            self.assertFalse(self.path.exists())
+
     def test_receiver_integrity(self):
         data = b"example"
         part = (len(data), hashlib.sha256(data).hexdigest())
@@ -91,6 +110,14 @@ class SetupTest(unittest.TestCase):
 
 
 class DeviceTest(unittest.IsolatedAsyncioTestCase):
+    def test_c6_base_mac_and_eui64(self):
+        eui = "00:11:22:ff:fe:33:44:55"
+        base = "00:11:22:33:44:55"
+        output = f"MAC: {eui}\nBASE MAC: {base}\nMAC_EXT: ff:fe\n"
+        self.assertEqual(check_device.read_mac(output * 2), base)
+        with self.assertRaises(ValueError):
+            check_device.read_mac(f"MAC: {eui}")
+
     def test_usb_identity(self):
         mac = bytes(range(10, 16)).hex(":")
         self.assertEqual(check_device.read_mac(f"MAC: {mac.upper()}\nMAC: {mac}"), mac)

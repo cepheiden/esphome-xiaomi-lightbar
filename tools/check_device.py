@@ -24,11 +24,15 @@ class VerificationError(ValueError):
 
 
 def read_mac(identity):
-    addresses = set(re.findall(r"\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b", identity.lower()))
+    # esptool reports both an EUI-64 and BASE MAC on the C6. Match whole
+    # addresses first so the first six bytes of an EUI-64 cannot pass.
+    addresses = {
+        address
+        for address in re.findall(r"\b(?:[0-9a-f]{2}:)+[0-9a-f]{2}\b", identity.lower())
+        if len(address) == 17
+    }
     if len(addresses) != 1:
-        raise VerificationError(
-            "Expected one ESP32-S3 MAC in the saved read-mac output."
-        )
+        raise VerificationError("Expected one 48-bit base MAC in the saved read-mac output.")
     return addresses.pop()
 
 
@@ -78,7 +82,7 @@ if __name__ == "__main__":
         "--identity", type=Path, required=True, help="Local output of esptool read-mac"
     )
     parser.add_argument("--name", default="xiaomi-lightbar")
-    parser.add_argument("--ble", action="store_true", help="Check lightbar-ble.yaml")
+    parser.add_argument("--ble", action="store_true", help="Check the S3 or C6 BLE controls")
     parser.add_argument("--host", help="Host or IP address, defaults to NAME.local")
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)

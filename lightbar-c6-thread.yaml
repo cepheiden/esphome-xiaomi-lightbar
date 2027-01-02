@@ -1,0 +1,11 @@
+# Experimental ESP32-C6, 8 MB. Read examples/README.md before installing.
+packages:
+  lightbar: !include examples/c6-common.yaml
+
+network:
+  enable_ipv6: true
+
+openthread:
+  device_type: MTD
+  poll_period: 500ms
+  tlv: !secret thread_tlv

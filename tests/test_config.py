@@ -21,8 +21,12 @@ class ConfigurationTest(unittest.TestCase):
         self.root = Path(tmp.name)
         repo = Path(__file__).resolve().parents[1]
         shutil.copytree(repo / "components", self.root / "components")
+        (self.root / "examples").mkdir()
+        shutil.copy(repo / "examples/c6-common.yaml", self.root / "examples")
         self.yaml = (repo / "lightbar.yaml").read_text()
         self.ble = (repo / "lightbar-ble.yaml").read_text()
+        self.c6_wifi = (repo / "lightbar-c6-wifi.yaml").read_text()
+        self.c6_thread = (repo / "lightbar-c6-thread.yaml").read_text()
         with patch.dict(
             os.environ,
             {
@@ -56,6 +60,29 @@ class ConfigurationTest(unittest.TestCase):
     def test_ble_config(self):
         self.validate(self.ble)
         self.validate(self.ble.split("    brightness:", 1)[0])
+
+    def test_c6_wifi(self):
+        self.validate(self.c6_wifi)
+        self.validate(self.c6_wifi.replace("mode: light", "mode: none"), "power_save_mode")
+
+    def test_c6_thread_without_wifi_credentials(self):
+        path = self.root / "secrets.yaml"
+        path.unlink()
+        with patch.dict(
+            os.environ,
+            {"LIGHTBAR_THREAD_TLV": "000300000f", "LIGHTBAR_REMOTE_ID": "000012"},
+            clear=True,
+        ):
+            configure(path, thread=True)
+        self.validate(self.c6_thread)
+        self.validate(self.c6_thread + "\nesp32_ble:\n", "esp32_ble")
+        self.validate(
+            self.c6_thread.replace("MTD", "FTD").replace("  poll_period: 500ms\n", ""),
+            "as an MTD",
+        )
+
+    def test_c6_only_supports_the_ble_sender(self):
+        self.validate(self.yaml.replace("esp32-s3-devkitc-1", "esp32-c6-devkitc-1"), "ESP32S3")
 
     def test_ble_needs_light_platform(self):
         self.validate(self.ble.split("\nlight:", 1)[0], "exactly one")

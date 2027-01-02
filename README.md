@@ -4,6 +4,8 @@ Control the original **Xiaomi Mi Computer Monitor Light Bar (MJGJD01YL)** in Hom
 
 **Experimental · [v0.3.0](https://github.com/cepheiden/esphome-xiaomi-lightbar/releases/tag/v0.3.0) · [Installation guide](AGENTS.md) · [BLE configuration](lightbar-ble.yaml) · [Four-channel configuration](lightbar.yaml)**
 
+**Testing an ESP32-C6?** The [C6 setup and power measurements](examples/README.md) cover [Wi-Fi](lightbar-c6-wifi.yaml) and [Thread](lightbar-c6-thread.yaml) on `main`. Both use the BLE sender and require a known dial ID. Thread controlled the lamp at low power, but the device sometimes became unavailable. For everyday use, start with the S3 BLE setup below.
+
 The BLE transport and native light are adapted from [mb26-dev's ESPHome component](https://github.com/mb26-dev/esphome-xiaomi-lightbar-ble). This version also keeps the original buttons and sliders, includes tools to learn the dial ID, and offers the four-channel sender as a separate firmware choice.
 
 ## Set it up with a coding agent
@@ -18,7 +20,7 @@ If I already have this device in Home Assistant, preserve its identity, credenti
 
 The agent can build and install ESPHome and verify the encrypted connection. You supply Wi-Fi details privately and check the lamp. If the dial ID is unknown, turn your dial near the board for a few seconds when prompted. The same S3 runs the temporary receiver and then the final firmware.
 
-## Check compatibility
+## Check S3 compatibility
 
 | Item | What you need |
 | --- | --- |

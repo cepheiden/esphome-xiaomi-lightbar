@@ -7,6 +7,11 @@
 #include "esp_bt.h"
 #include "esp_random.h"
 #include "esphome/core/log.h"
+#ifdef USE_OPENTHREAD
+#include "esphome/components/openthread/openthread.h"
+#elif defined(CONFIG_IDF_TARGET_ESP32C6)
+#include "esphome/components/wifi/wifi_component.h"
+#endif
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "proto.h"
@@ -143,6 +148,16 @@ void LightbarHub::queue_(const Command *commands, int count) {
     this->errors_++;
     return;
   }
+#ifdef USE_OPENTHREAD
+  // Only the main loop queues commands. Restore the user's idle interval
+  // eight seconds after the last command, including repeated slider moves.
+  auto *ot = openthread::global_openthread_component;
+  if (this->idle_poll_ms_ > 100) {
+    if (ot->get_poll_period() != 100)
+      ot->apply_poll_period(100);
+    this->set_timeout("poll_idle", 8000, [this, ot]() { ot->apply_poll_period(this->idle_poll_ms_); });
+  }
+#endif
   for (int i = 0; i < count; i++) {
     this->pending_++;
     xQueueSend(this->commands_, &commands[i], 0);
@@ -150,6 +165,19 @@ void LightbarHub::queue_(const Command *commands, int count) {
 }
 
 void LightbarHub::setup() {
+#ifdef CONFIG_IDF_TARGET_ESP32C6
+  // Give the C6 radio time to join its network before starting BLE.
+#ifdef USE_OPENTHREAD
+  auto *network = openthread::global_openthread_component;
+  this->idle_poll_ms_ = network->get_poll_period();
+#else
+  auto *network = wifi::global_wifi_component;
+#endif
+  if (!network->is_connected()) {
+    this->set_timeout(250, [this]() { this->setup(); });
+    return;
+  }
+#endif
   hci_done = xSemaphoreCreateBinary();
   QueueHandle_t queue = xQueueCreate(16, sizeof(Command));
   if (hci_done == nullptr || queue == nullptr) {

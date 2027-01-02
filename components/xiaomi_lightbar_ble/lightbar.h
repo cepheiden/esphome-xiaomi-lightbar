@@ -58,6 +58,9 @@ class LightbarHub : public Component {
   int hci_(uint16_t opcode, const uint8_t *data, uint8_t len);
 
   uint32_t remote_id_{0};
+#ifdef USE_OPENTHREAD
+  uint32_t idle_poll_ms_{0};
+#endif
   std::atomic<uint32_t> send_time_{240};
   std::atomic<int> pending_{0};
   std::atomic<uint32_t> frames_{0};

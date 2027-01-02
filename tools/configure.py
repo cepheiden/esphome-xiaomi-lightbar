@@ -30,11 +30,20 @@ def private_value(name, prompt):
     return value
 
 
-def configure(path, port=None):
+def configure(path, port=None, *, thread=False):
     if path.exists() or path.is_symlink():
         raise FileExistsError("Keep the existing secrets.yaml. No changes made.")
-    ssid = private_value("LIGHTBAR_WIFI_SSID", "2.4 GHz Wi-Fi name (hidden): ")
-    password = private_value("LIGHTBAR_WIFI_PASSWORD", "Wi-Fi password (hidden): ")
+    if thread:
+        dataset = private_value("LIGHTBAR_THREAD_TLV", "Thread active dataset hex (hidden): ")
+        if not re.fullmatch(r"(?:[a-fA-F0-9]{2}){1,254}", dataset):
+            raise ValueError("Expected the Thread active dataset as hex-encoded bytes.")
+        values = {"thread_tlv": dataset}
+    else:
+        values = {
+            "wifi_ssid": private_value("LIGHTBAR_WIFI_SSID", "2.4 GHz Wi-Fi name (hidden): "),
+            "wifi_password": private_value("LIGHTBAR_WIFI_PASSWORD", "Wi-Fi password (hidden): "),
+            "lightbar_ota_password": secrets.token_hex(24),
+        }
     if port:
         remote = learn(port, 90)
     else:
@@ -42,13 +51,8 @@ def configure(path, port=None):
     if not re.fullmatch(r"[a-fA-F0-9]{6}", remote):
         raise ValueError("Expected exactly six hexadecimal digits for the dial ID.")
 
-    values = {
-        "wifi_ssid": ssid,
-        "wifi_password": password,
-        "lightbar_api_key": base64.b64encode(secrets.token_bytes(32)).decode("ascii"),
-        "lightbar_ota_password": secrets.token_hex(24),
-        "lightbar_remote_id": remote.upper(),
-    }
+    values["lightbar_api_key"] = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+    values["lightbar_remote_id"] = remote.upper()
     # Preserve leading zeros, quotes and punctuation. Never truncate an existing file.
     content = "".join(
         f"{key}: {json.dumps(value, ensure_ascii=False)}\n"
@@ -66,13 +70,18 @@ def configure(path, port=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--thread",
+        action="store_true",
+        help="Create settings for the experimental C6 OpenThread example.",
+    )
+    parser.add_argument(
         "--learn",
         metavar="PORT",
         help="Listen to your dial via ESP-SDR for up to 90 seconds.",
     )
     args = parser.parse_args()
     try:
-        configure(Path("secrets.yaml"), args.learn)
+        configure(Path("secrets.yaml"), args.learn, thread=args.thread)
     except (OSError, EOFError, RuntimeError, ValueError, getpass.GetPassWarning) as err:
         raise SystemExit(str(err)) from None
     print(

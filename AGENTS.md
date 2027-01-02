@@ -2,6 +2,8 @@
 
 Use this guide when the owner asks for an installation. For code, documentation or build-only requests, leave attached devices alone. Work from the root of a fresh checkout of [this repository](https://github.com/cepheiden/esphome-xiaomi-lightbar) on the default branch. The version tags contain the firmware as originally released and may lack these setup tools.
 
+**ESP32-C6** — For a C6, follow the separate [C6 guide](examples/README.md) on `main` for identification, backup, configuration, installation and recovery. Confirm whether the owner wants Wi-Fi or experimental Thread. Use the existing dial ID or learn it on a separate, authorized S3. Never flash the S3 receiver, four-channel firmware or the S3 bootloader on a C6. The instructions below target the S3.
+
 **Goal** — One dedicated ESP32-S3, an encrypted ESPHome connection to the same board, a native light, two sliders and seven buttons in Home Assistant for the BLE example, and a visible change confirmed by the owner. The [README](README.md) explains the hardware and limitations.
 
 ## 1. Choose the shortest path

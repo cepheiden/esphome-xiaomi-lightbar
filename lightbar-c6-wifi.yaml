@@ -1,0 +1,8 @@
+# Experimental ESP32-C6, 8 MB. Read examples/README.md before installing.
+packages:
+  lightbar: !include examples/c6-common.yaml
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: light

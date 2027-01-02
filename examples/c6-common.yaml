@@ -1,0 +1,75 @@
+# Shared by the two C6 examples. Compile the top-level YAML for your network.
+esphome:
+  name: xiaomi-lightbar-c6
+  friendly_name: Xiaomi Light Bar C6
+  min_version: 2026.12.3
+
+esp32:
+  board: esp32-c6-devkitc-1
+  flash_size: 8MB
+  cpu_frequency: 80MHz
+  framework:
+    type: esp-idf
+    version: 5.5.5
+    sdkconfig_options:
+      CONFIG_BT_LE_SLEEP_ENABLE: "y"
+      CONFIG_BT_LE_LP_CLK_SRC_MAIN_XTAL: "y"
+
+power_management:
+  - platform: esp32_power_management
+    min_frequency: 40MHz
+    max_frequency: 80MHz
+    enable_light_sleep: true
+    power_down_peripherals: false
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [xiaomi_lightbar_ble]
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+api:
+  encryption:
+    key: !secret lightbar_api_key
+
+ota:
+  - platform: esphome
+    # Inherit the API encryption key for authenticated, encrypted updates.
+    encryption:
+
+xiaomi_lightbar_ble:
+  remote_id: !secret lightbar_remote_id
+
+light:
+  - platform: xiaomi_lightbar_ble
+    id: bar
+    output_id: bar_out
+    name: None
+    gamma_correct: 1.0
+    restore_mode: RESTORE_DEFAULT_ON
+    brightness:
+      name: Brightness
+      mode: slider
+    color_temperature:
+      name: Color temperature
+      mode: slider
+    toggle:
+      name: Toggle
+    brighter:
+      name: Brighter
+      steps: 2
+    dimmer:
+      name: Dimmer
+      steps: 2
+    cooler:
+      name: Cooler
+    warmer:
+      name: Warmer
+    sync_power:
+      name: Sync Power
+    resend:
+      name: Resend Levels

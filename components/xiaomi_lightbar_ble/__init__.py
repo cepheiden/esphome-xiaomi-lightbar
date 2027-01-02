@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Adapted from mb26-dev on 2027-01-01. See THIRD_PARTY_NOTICES.md.
-"""Xiaomi MJGJD01YL light bar remote over BLE 5 extended advertising. Wi-Fi stays connected."""
+"""Xiaomi MJGJD01YL remote over BLE 5 with Wi-Fi or C6 OpenThread."""
 
 import re
 
@@ -8,9 +8,10 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 import esphome.final_validate as fv
 from esphome.components import esp32
-from esphome.const import CONF_ID, CONF_POWER_SAVE_MODE, CONF_WIFI
+from esphome.components.const import CONF_DEVICE_TYPE
+from esphome.const import CONF_ID, CONF_OPENTHREAD, CONF_POWER_SAVE_MODE, CONF_WIFI
 
-DEPENDENCIES = ["esp32", "wifi"]
+DEPENDENCIES = ["esp32"]
 AUTO_LOAD = ["button", "number"]
 CONFLICTS_WITH = [
     "xiaomi_lightbar",
@@ -48,7 +49,7 @@ CONFIG_SCHEMA = cv.All(
         }
     ).extend(cv.COMPONENT_SCHEMA),
     cv.only_on_esp32,
-    esp32.only_on_variant(supported=[esp32.VARIANT_ESP32S3]),
+    esp32.only_on_variant(supported=[esp32.VARIANT_ESP32S3, esp32.VARIANT_ESP32C6]),
 )
 
 
@@ -63,7 +64,16 @@ def validate_coexistence(config):
         raise cv.Invalid(
             "Configure exactly one xiaomi_lightbar_ble light for this dial"
         )
-    if full[CONF_WIFI][CONF_POWER_SAVE_MODE] != "LIGHT":
+    if CONF_OPENTHREAD in full:
+        if (
+            esp32.get_esp32_variant() != esp32.VARIANT_ESP32C6
+            or CONF_WIFI in full
+            or full[CONF_OPENTHREAD][CONF_DEVICE_TYPE] != "MTD"
+        ):
+            raise cv.Invalid("Use OpenThread on an ESP32-C6 as an MTD without Wi-Fi")
+    elif CONF_WIFI not in full:
+        raise cv.Invalid("Configure Wi-Fi or OpenThread for the light bar")
+    elif full[CONF_WIFI][CONF_POWER_SAVE_MODE] != "LIGHT":
         raise cv.Invalid("Set wifi power_save_mode to light for BLE coexistence")
     return config
 
